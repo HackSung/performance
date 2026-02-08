@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Effective Java 성능 테스트</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .intro {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            border-left: 5px solid #667eea;
+        }
+
+        .intro h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.8em;
+        }
+
+        .intro ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .intro li {
+            padding: 10px 0;
+            font-size: 1.1em;
+            color: #555;
+        }
+
+        .intro li::before {
+            content: "✓ ";
+            color: #667eea;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .test-form {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 0.95em;
+        }
+
+        .form-group input {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-group small {
+            color: #666;
+            margin-top: 5px;
+            font-size: 0.85em;
+        }
+
+        .btn-container {
+            text-align: center;
+        }
+
+        .btn-test {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.2em;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-test:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn-test:active {
+            transform: translateY(0);
+        }
+
+        .info-section {
+            margin-top: 40px;
+            padding: 30px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .info-section h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .info-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .info-card h4 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .info-card p {
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .bad-example {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        .good-example {
+            color: #27ae60;
+            font-weight: 600;
+        }
+
+        footer {
+            background: #2c3e50;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            margin-top: 40px;
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.8em;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 탭 네비게이션 스타일 */
+        .tab-navigation {
+            display: flex;
+            background: #2c3e50;
+            padding: 0;
+            margin: 0;
+        }
+
+        .tab-navigation a {
+            flex: 1;
+            text-align: center;
+            padding: 18px 20px;
+            color: white;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1em;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tab-navigation a:hover {
+            background: rgba(255,255,255,0.1);
+            border-bottom-color: #3498db;
+        }
+
+        .tab-navigation a.active {
+            background: rgba(255,255,255,0.15);
+            border-bottom-color: #3498db;
+        }
+
+        .tab-navigation a.tab-home {
+            border-bottom-color: #667eea;
+        }
+
+        .tab-navigation a.tab-batch {
+            background: linear-gradient(135deg, rgba(30, 60, 114, 0.3) 0%, rgba(42, 82, 152, 0.3) 100%);
+        }
+
+        .tab-navigation a.tab-batch:hover {
+            background: linear-gradient(135deg, rgba(30, 60, 114, 0.5) 0%, rgba(42, 82, 152, 0.5) 100%);
+            border-bottom-color: #3498db;
+        }
+
+        .tab-navigation a.tab-async {
+            background: linear-gradient(135deg, rgba(17, 153, 142, 0.3) 0%, rgba(56, 239, 125, 0.3) 100%);
+        }
+
+        .tab-navigation a.tab-async:hover {
+            background: linear-gradient(135deg, rgba(17, 153, 142, 0.5) 0%, rgba(56, 239, 125, 0.5) 100%);
+            border-bottom-color: #38ef7d;
+        }
+
+        .tab-navigation a.tab-cache {
+            background: linear-gradient(135deg, rgba(231, 76, 60, 0.3) 0%, rgba(192, 57, 43, 0.3) 100%);
+        }
+
+        .tab-navigation a.tab-cache:hover {
+            background: linear-gradient(135deg, rgba(231, 76, 60, 0.5) 0%, rgba(192, 57, 43, 0.5) 100%);
+            border-bottom-color: #e74c3c;
+        }
+
+        .tab-icon {
+            font-size: 1.3em;
+        }
+
+        @media (max-width: 768px) {
+            .tab-navigation {
+                flex-wrap: wrap;
+            }
+            .tab-navigation a {
+                flex: 1 1 50%;
+                padding: 12px 10px;
+                font-size: 0.85em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 탭 네비게이션 -->
+        <nav class="tab-navigation">
+            <a href="/" class="tab-home active">
+                <span class="tab-icon">☕</span>
+                <span>자바 성능 비교</span>
+            </a>
+            <a href="/batch-dashboard" class="tab-batch">
+                <span class="tab-icon">📊</span>
+                <span>배치 성능 비교</span>
+            </a>
+            <a href="/async-dashboard" class="tab-async">
+                <span class="tab-icon">⚡</span>
+                <span>비동기 성능 비교</span>
+            </a>
+            <a href="/cache-dashboard" class="tab-cache">
+                <span class="tab-icon">🚀</span>
+                <span>Redis 캐시 비교</span>
+            </a>
+        </nav>
+
+        <header>
+            <h1>🚀 Effective Java 성능 테스트</h1>
+            <p>객체 생성, 메모리 효율, 문자열 처리 성능 비교</p>
+        </header>
+
+        <div class="content">
+            <div class="intro">
+                <h2>📚 테스트 항목</h2>
+                <ul>
+                    <li><strong>Item 6:</strong> 불필요한 객체 생성 지양 - String 리터럴 vs new String()</li>
+                    <li><strong>Item 6:</strong> 생성 비용이 큰 객체 캐싱 - Pattern 객체 재사용</li>
+                    <li><strong>Item 61:</strong> 기본 타입 vs 박싱된 타입 - 오토박싱 오버헤드</li>
+                    <li><strong>Item 63:</strong> 문자열 연결 성능 - + 연산자 vs StringBuilder</li>
+                    <li><strong>Product Performance:</strong> CPU 집약적 연산 테스트</li>
+                    <li><strong>Product Performance:</strong> 메모리 집약적 연산 테스트</li>
+                    <li><strong>Product Performance:</strong> 느린 쿼리 시뮬레이션</li>
+                </ul>
+            </div>
+
+            <div class="test-form">
+                <h2 style="margin-bottom: 25px; color: #333;">⚙️ 테스트 설정</h2>
+
+                <form action="/run-tests" method="post">
+                    <h3 style="color: #667eea; margin-bottom: 20px;">📚 Effective Java 테스트</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="objectCreationIterations">객체 생성 테스트 반복 횟수</label>
+                            <input type="number"
+                                   id="objectCreationIterations"
+                                   name="objectCreationIterations"
+                                   value="1000000"
+                                   min="1000"
+                                   step="1000">
+                            <small>권장: 1,000,000</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="patternIterations">Pattern 캐싱 테스트 반복 횟수</label>
+                            <input type="number"
+                                   id="patternIterations"
+                                   name="patternIterations"
+                                   value="100000"
+                                   min="1000"
+                                   step="1000">
+                            <small>권장: 100,000</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="primitiveIterations">기본 타입 테스트 반복 횟수</label>
+                            <input type="number"
+                                   id="primitiveIterations"
+                                   name="primitiveIterations"
+                                   value="10000000"
+                                   min="1000"
+                                   step="1000">
+                            <small>권장: 10,000,000</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="stringIterations">문자열 연결 테스트 반복 횟수</label>
+                            <input type="number"
+                                   id="stringIterations"
+                                   name="stringIterations"
+                                   value="10000"
+                                   min="100"
+                                   step="100">
+                            <small>권장: 10,000</small>
+                        </div>
+                    </div>
+
+                    <h3 style="color: #e74c3c; margin: 30px 0 20px 0;">🔧 Product 성능 테스트</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="cpuIterations">CPU 집약적 테스트 반복 횟수</label>
+                            <input type="number"
+                                   id="cpuIterations"
+                                   name="cpuIterations"
+                                   value="1000000"
+                                   min="10000"
+                                   step="10000">
+                            <small>권장: 1,000,000</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="memorySize">메모리 집약적 테스트 행렬 크기</label>
+                            <input type="number"
+                                   id="memorySize"
+                                   name="memorySize"
+                                   value="500"
+                                   min="100"
+                                   max="2000"
+                                   step="100">
+                            <small>권장: 500 (500x500 행렬)</small>
+                        </div>
+                    </div>
+
+                    <div class="btn-container">
+                        <button type="submit" class="btn-test">🔥 전체 성능 테스트 실행</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="info-section">
+                <h3>💡 핵심 개념</h3>
+                <div class="info-grid">
+                    <div class="info-card">
+                        <h4>불필요한 객체 생성</h4>
+                        <p>
+                            <span class="bad-example">나쁜 예:</span> new String("test")<br>
+                            <span class="good-example">좋은 예:</span> "test"<br>
+                            → String 풀에서 재사용으로 메모리 절약
+                        </p>
+                    </div>
+
+                    <div class="info-card">
+                        <h4>생성 비용이 큰 객체</h4>
+                        <p>
+                            <span class="bad-example">나쁜 예:</span> Pattern.matches()<br>
+                            <span class="good-example">좋은 예:</span> static final Pattern<br>
+                            → 캐싱하여 재사용으로 성능 향상
+                        </p>
+                    </div>
+
+                    <div class="info-card">
+                        <h4>기본 타입 사용</h4>
+                        <p>
+                            <span class="bad-example">나쁜 예:</span> Long sum = 0L<br>
+                            <span class="good-example">좋은 예:</span> long sum = 0L<br>
+                            → 오토박싱 오버헤드 제거
+                        </p>
+                    </div>
+
+                    <div class="info-card">
+                        <h4>문자열 연결</h4>
+                        <p>
+                            <span class="bad-example">나쁜 예:</span> str += "text" (O(n²))<br>
+                            <span class="good-example">좋은 예:</span> StringBuilder (O(n))<br>
+                            → 효율적인 문자열 조합
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>📖 Effective Java 3/E - Joshua Bloch</p>
+            <p style="margin-top: 10px; opacity: 0.8;">Performance Optimization Best Practices</p>
+        </footer>
+    </div>
+</body>
+</html>

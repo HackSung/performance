@@ -1,0 +1,158 @@
+
+services:
+  # ===========================================
+  # Infrastructure Services
+  # ===========================================
+
+  mysql:
+    image: mysql:8.0
+    container_name: perf-mysql
+    environment:
+      MYSQL_DATABASE: performance
+      MYSQL_USER: perfuser
+      MYSQL_PASSWORD: perfpass
+      MYSQL_ROOT_PASSWORD: rootpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - perf-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: perf-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - perf-network
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: perf-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: perfuser
+      RABBITMQ_DEFAULT_PASS: perfpass
+    ports:
+      - "5672:5672"
+      - "15672:15672"  # Management UI
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - perf-network
+
+  # ===========================================
+  # nGrinder - Load Testing Tool
+  # ===========================================
+
+  ngrinder-controller:
+    image: ngrinder/controller:3.5.9
+    container_name: perf-ngrinder-controller
+    platform: linux/amd64
+    ports:
+      - "8080:80"        # Web UI
+      - "16001:16001"    # Agent connection
+      - "12000-12009:12000-12009"  # Test execution
+    environment:
+      # Announcement 기능 비활성화 (NullPointerException 방지)
+      - NGRINDER_PROP_EX_ANNOUNCE_NEW_URL=
+      - NGRINDER_PROP_EX_ANNOUNCE_HIDE_NEW_ANNOUNCE=true
+      # Worker 프로세스 메모리 설정 (메모리 부족 에러 방지)
+      - NGRINDER_PROP_CONTROLLER_MAX_VUSER_PER_AGENT=3000
+      - NGRINDER_PROP_CONTROLLER_MAX_AGENT_SIZE_PER_CONSOLE=3000
+    volumes:
+      - ngrinder_controller:/opt/ngrinder-controller
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s  # M4 Mac에서 AMD64 에뮬레이션으로 인해 시작 시간이 길어짐
+    networks:
+      - perf-network
+
+  ngrinder-agent:
+    image: ngrinder/agent:3.5.9
+    container_name: perf-ngrinder-agent
+    platform: linux/amd64
+    depends_on:
+      ngrinder-controller:
+        condition: service_healthy
+    command: ngrinder-controller:80
+    environment:
+      - JAVA_OPTS=-Xms1024m -Xmx4096m
+      - AGENT_JVM_OPTS=-Xms1024m -Xmx4096m
+    volumes:
+      - ngrinder_agent:/opt/ngrinder-agent
+    networks:
+      - perf-network
+
+  # ===========================================
+  # Spring Boot Application
+  # ===========================================
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: perf-app
+    platform: linux/amd64
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/performance?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul
+      - SPRING_DATASOURCE_USERNAME=perfuser
+      - SPRING_DATASOURCE_PASSWORD=perfpass
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - SPRING_RABBITMQ_USERNAME=perfuser
+      - SPRING_RABBITMQ_PASSWORD=perfpass
+      # Pinpoint Agent 설정
+      - PINPOINT_AGENT_ID=perf-app-docker
+      - PINPOINT_APPLICATION_NAME=EffectiveJavaPerformance
+      - PINPOINT_COLLECTOR_IP=pinpoint-collector
+    networks:
+      - perf-network
+      - pinpoint
+
+networks:
+  perf-network:
+    driver: bridge
+  pinpoint:
+    external: true
+    name: pinpoint-docker-official_pinpoint
+
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:
+  ngrinder_controller:
+  ngrinder_agent:

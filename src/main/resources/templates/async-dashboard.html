@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>비동기 성능 비교 대시보드</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        /* 탭 네비게이션 */
+        .tab-navigation {
+            display: flex;
+            background: #2c3e50;
+            padding: 0;
+            margin: 0;
+        }
+
+        .tab-navigation a {
+            flex: 1;
+            text-align: center;
+            padding: 18px 20px;
+            color: white;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1em;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tab-navigation a:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .tab-navigation a.tab-home {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.3) 0%, rgba(118, 75, 162, 0.3) 100%);
+        }
+
+        .tab-navigation a.tab-batch {
+            background: linear-gradient(135deg, rgba(30, 60, 114, 0.3) 0%, rgba(42, 82, 152, 0.3) 100%);
+        }
+
+        .tab-navigation a.tab-async {
+            background: linear-gradient(135deg, rgba(17, 153, 142, 0.5) 0%, rgba(56, 239, 125, 0.5) 100%);
+            border-bottom-color: #38ef7d;
+        }
+
+        .tab-navigation a.tab-cache {
+            background: linear-gradient(135deg, rgba(231, 76, 60, 0.3) 0%, rgba(192, 57, 43, 0.3) 100%);
+        }
+
+        .tab-icon {
+            font-size: 1.3em;
+        }
+
+        @media (max-width: 768px) {
+            .tab-navigation {
+                flex-wrap: wrap;
+            }
+            .tab-navigation a {
+                flex: 1 1 50%;
+                padding: 12px 10px;
+                font-size: 0.85em;
+            }
+        }
+
+        header {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 30px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            font-size: 2em;
+        }
+
+
+        .content {
+            padding: 30px;
+        }
+
+        /* 상황 설명 섹션 */
+        .scenario-section {
+            background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            border-left: 5px solid #f39c12;
+        }
+
+        .scenario-section h3 {
+            color: #856404;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .scenario-section .scenario-story {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .scenario-section .scenario-story p {
+            margin: 10px 0;
+            line-height: 1.7;
+            color: #555;
+        }
+
+        .scenario-section .scenario-story .highlight {
+            background: #ffe0e0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+            color: #c0392b;
+        }
+
+        .scenario-section .scenario-story .solution {
+            background: #d4edda;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+            color: #155724;
+        }
+
+        /* API 비교 카드 */
+        .api-compare {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .api-card {
+            padding: 25px;
+            border-radius: 10px;
+            border: 2px solid #ddd;
+        }
+
+        .api-card.sync {
+            background: linear-gradient(135deg, #fff5f5 0%, #ffe0e0 100%);
+            border-color: #e74c3c;
+        }
+
+        .api-card.async {
+            background: linear-gradient(135deg, #f0fff4 0%, #c6f6d5 100%);
+            border-color: #27ae60;
+        }
+
+        .api-card h4 {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+        }
+
+        .api-card.sync h4 { color: #c0392b; }
+        .api-card.async h4 { color: #1e8449; }
+
+        .api-card .endpoint {
+            background: #2c3e50;
+            color: #2ecc71;
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            margin-bottom: 15px;
+        }
+
+        .api-card ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .api-card li {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .api-card li:last-child {
+            border-bottom: none;
+        }
+
+        /* 테스트 버튼 그룹 */
+        .test-section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .test-section h3 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+
+        .test-controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-sync {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: white;
+        }
+
+        .btn-async {
+            background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%);
+            color: white;
+        }
+
+        .btn-info {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+            color: white;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .input-group label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .input-group input {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            width: 100px;
+            font-size: 1em;
+        }
+
+        /* 차트 영역 */
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .chart-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        .chart-card h3 {
+            margin-bottom: 15px;
+            color: #2c3e50;
+            text-align: center;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+        }
+
+        /* 결과 카드 */
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .result-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .result-card .label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .result-card .value {
+            font-size: 2em;
+            font-weight: 700;
+        }
+
+        .result-card.sync .value { color: #e74c3c; }
+        .result-card.async .value { color: #27ae60; }
+        .result-card.improvement .value { color: #3498db; }
+
+        /* nGrinder 안내 섹션 */
+        .ngrinder-section {
+            background: #e8f4fd;
+            padding: 25px;
+            border-radius: 10px;
+            border-left: 5px solid #3498db;
+        }
+
+        .ngrinder-section h3 {
+            color: #2980b9;
+            margin-bottom: 15px;
+        }
+
+        .ngrinder-section table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .ngrinder-section th,
+        .ngrinder-section td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        .ngrinder-section th {
+            background: #3498db;
+            color: white;
+        }
+
+        .ngrinder-section code {
+            background: #f1f1f1;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        /* 로딩 오버레이 */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #38ef7d;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: white;
+            font-size: 1.2em;
+        }
+
+        footer {
+            background: #2c3e50;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .api-compare,
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+
+            .results-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            header {
+                flex-direction: column;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">API 호출 중...</div>
+    </div>
+
+    <div class="container">
+        <!-- 탭 네비게이션 -->
+        <nav class="tab-navigation">
+            <a href="/" class="tab-home">
+                <span class="tab-icon">☕</span>
+                <span>자바 성능 비교</span>
+            </a>
+            <a href="/batch-dashboard" class="tab-batch">
+                <span class="tab-icon">📊</span>
+                <span>배치 성능 비교</span>
+            </a>
+            <a href="/async-dashboard" class="tab-async">
+                <span class="tab-icon">⚡</span>
+                <span>비동기 성능 비교</span>
+            </a>
+            <a href="/cache-dashboard" class="tab-cache">
+                <span class="tab-icon">🚀</span>
+                <span>Redis 캐시 비교</span>
+            </a>
+        </nav>
+
+        <header>
+            <h1>⚡ 비동기 성능 비교 대시보드</h1>
+        </header>
+
+        <div class="content">
+            <!-- 상황 설명 -->
+            <div class="scenario-section">
+                <h3>🚨 Case Study: "외부기관 API 응답 시간 초과로 SLA 위반 위기"</h3>
+                <div class="scenario-story">
+                    <p>📅 <strong>상황:</strong> 외부 제휴기관(통신사, 카드사)에서 우리 시스템으로 <strong>서비스 가입/해지 통보 API</strong>를 호출</p>
+                    <p>⚠️ <strong>문제:</strong> 평소에는 200ms 내 응답으로 문제없었으나, 월말 정산 시즌 트래픽 폭증 시 <span class="highlight">응답 시간 3~5초까지 지연</span></p>
+                    <p>📋 <strong>요건:</strong> 외부기관으로부터 <span class="highlight">"500ms 이내 응답 필수"</span> SLA(Service Level Agreement) 요건 통보</p>
+                    <p>💡 <strong>해결:</strong> RabbitMQ를 활용한 <span class="solution">비동기 처리 전환</span>으로 응답시간 <span class="solution">20ms 이내</span> 달성!</p>
+                </div>
+            </div>
+
+            <!-- API 비교 카드 -->
+            <div class="api-compare">
+                <div class="api-card sync">
+                    <h4>❌ 동기 API (개선 전)</h4>
+                    <div class="endpoint">POST /api/subscription/sync</div>
+                    <ul>
+                        <li>📌 <strong>처리 방식:</strong> 모든 작업 완료 후 응답</li>
+                        <li>⏱️ <strong>예상 응답시간:</strong> 500ms ~ 1,000ms</li>
+                        <li>📝 <strong>처리 단계:</strong> 검증 → DB저장 → 정산 → 알림 → 응답</li>
+                        <li>⚠️ <strong>문제점:</strong> 트래픽 증가 시 Thread Pool 고갈</li>
+                    </ul>
+                </div>
+                <div class="api-card async">
+                    <h4>✅ 비동기 API (개선 후)</h4>
+                    <div class="endpoint">POST /api/subscription/async</div>
+                    <ul>
+                        <li>📌 <strong>처리 방식:</strong> 검증 후 MQ 발행, 즉시 응답</li>
+                        <li>⏱️ <strong>예상 응답시간:</strong> 10ms ~ 30ms</li>
+                        <li>📝 <strong>처리 단계:</strong> 검증 → MQ발행 → 즉시응답 (나머지는 Consumer)</li>
+                        <li>✅ <strong>장점:</strong> SLA 준수, 장애 전파 차단, 수평 확장 가능</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 테스트 섹션 -->
+            <div class="test-section">
+                <h3>🧪 간단 테스트</h3>
+                <div class="test-controls">
+                    <div class="input-group">
+                        <label for="requestCount">요청 횟수:</label>
+                        <input type="number" id="requestCount" value="10" min="1" max="100">
+                    </div>
+                    <button class="btn btn-sync" onclick="runSyncTest()">❌ 동기 API 테스트</button>
+                    <button class="btn btn-async" onclick="runAsyncTest()">✅ 비동기 API 테스트</button>
+                    <button class="btn btn-info" onclick="refreshStats()">🔄 통계 새로고침</button>
+                    <button class="btn btn-warning" onclick="resetStats()">📋 통계 초기화</button>
+                </div>
+                <p style="color: #666; font-size: 0.9em;">* 실제 부하 테스트는 nGrinder를 사용하세요. 위 테스트는 간단한 데모용입니다.</p>
+            </div>
+
+            <!-- 결과 카드 -->
+            <div class="results-grid">
+                <div class="result-card sync">
+                    <div class="label">동기 API 평균 응답시간</div>
+                    <div class="value" id="syncAvgTime">-</div>
+                    <div style="color: #999; font-size: 0.9em;">ms</div>
+                </div>
+                <div class="result-card async">
+                    <div class="label">비동기 API 평균 응답시간</div>
+                    <div class="value" id="asyncAvgTime">-</div>
+                    <div style="color: #999; font-size: 0.9em;">ms</div>
+                </div>
+                <div class="result-card improvement">
+                    <div class="label">성능 개선율</div>
+                    <div class="value" id="improvementRate">-</div>
+                    <div style="color: #999; font-size: 0.9em;">배</div>
+                </div>
+                <div class="result-card">
+                    <div class="label">Consumer 처리 건수</div>
+                    <div class="value" id="consumerCount" style="color: #8e44ad;">-</div>
+                    <div style="color: #999; font-size: 0.9em;">건</div>
+                </div>
+            </div>
+
+            <!-- 차트 영역 -->
+            <div class="charts-container">
+                <div class="chart-card">
+                    <h3>⏱️ 응답 시간 비교</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="responseTimeChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>📊 요청 처리량 비교</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="throughputChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- nGrinder 안내 -->
+            <div class="ngrinder-section">
+                <h3>🔥 nGrinder 부하 테스트 가이드</h3>
+                <p style="margin-bottom: 15px;">실제 성능 비교는 nGrinder를 사용하여 부하 테스트를 진행하세요.</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>스크립트</th>
+                            <th>설명</th>
+                            <th>권장 설정</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>SubscriptionSyncTest.groovy</code></td>
+                            <td>동기 API 부하 테스트</td>
+                            <td>VUser: 50, Duration: 3분</td>
+                        </tr>
+                        <tr>
+                            <td><code>SubscriptionAsyncTest.groovy</code></td>
+                            <td>비동기 API 부하 테스트</td>
+                            <td>VUser: 50, Duration: 3분</td>
+                        </tr>
+                        <tr>
+                            <td><code>SubscriptionCompareTest.groovy</code></td>
+                            <td>동기/비동기 동시 비교 테스트</td>
+                            <td>VUser: 30, Duration: 5분</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer>
+            <p>📖 비동기 처리 성능 최적화 교육 - Performance Demo System</p>
+        </footer>
+    </div>
+
+    <script>
+        let responseTimeChart = null;
+        let throughputChart = null;
+
+        // 테스트 결과 저장
+        let testResults = {
+            sync: { times: [], count: 0 },
+            async: { times: [], count: 0 }
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+            refreshStats();
+        });
+
+        function initCharts() {
+            const timeCtx = document.getElementById('responseTimeChart').getContext('2d');
+            const throughputCtx = document.getElementById('throughputChart').getContext('2d');
+
+            responseTimeChart = new Chart(timeCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['동기 API', '비동기 API'],
+                    datasets: [{
+                        label: '평균 응답시간 (ms)',
+                        data: [0, 0],
+                        backgroundColor: [
+                            'rgba(231, 76, 60, 0.8)',
+                            'rgba(39, 174, 96, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(231, 76, 60, 1)',
+                            'rgba(39, 174, 96, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '밀리초 (ms)' }
+                        }
+                    }
+                }
+            });
+
+            throughputChart = new Chart(throughputCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['동기 API', '비동기 API'],
+                    datasets: [{
+                        label: '총 요청 수',
+                        data: [0, 0],
+                        backgroundColor: [
+                            'rgba(231, 76, 60, 0.6)',
+                            'rgba(39, 174, 96, 0.6)'
+                        ],
+                        borderColor: [
+                            'rgba(231, 76, 60, 1)',
+                            'rgba(39, 174, 96, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '요청 수' }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function runSyncTest() {
+            const count = parseInt(document.getElementById('requestCount').value) || 10;
+            showLoading(`동기 API ${count}회 호출 중...`);
+
+            const times = [];
+            for (let i = 0; i < count; i++) {
+                const startTime = Date.now();
+                try {
+                    await fetch('/api/subscription/sync', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            userId: 'user_' + Date.now(),
+                            serviceId: 'SVC001',
+                            action: 'SUBSCRIBE',
+                            partnerCode: 'PARTNER001'
+                        })
+                    });
+                    times.push(Date.now() - startTime);
+                } catch (e) {
+                    console.error('Error:', e);
+                }
+            }
+
+            testResults.sync.times = times;
+            testResults.sync.count += count;
+
+            hideLoading();
+            updateUI();
+            alert(`동기 API 테스트 완료!\n평균 응답시간: ${Math.round(times.reduce((a,b) => a+b, 0) / times.length)}ms`);
+        }
+
+        async function runAsyncTest() {
+            const count = parseInt(document.getElementById('requestCount').value) || 10;
+            showLoading(`비동기 API ${count}회 호출 중...`);
+
+            const times = [];
+            for (let i = 0; i < count; i++) {
+                const startTime = Date.now();
+                try {
+                    await fetch('/api/subscription/async', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            userId: 'user_' + Date.now(),
+                            serviceId: 'SVC001',
+                            action: 'SUBSCRIBE',
+                            partnerCode: 'PARTNER001'
+                        })
+                    });
+                    times.push(Date.now() - startTime);
+                } catch (e) {
+                    console.error('Error:', e);
+                }
+            }
+
+            testResults.async.times = times;
+            testResults.async.count += count;
+
+            hideLoading();
+            updateUI();
+            alert(`비동기 API 테스트 완료!\n평균 응답시간: ${Math.round(times.reduce((a,b) => a+b, 0) / times.length)}ms`);
+        }
+
+        async function refreshStats() {
+            try {
+                const response = await fetch('/api/subscription/stats');
+                const stats = await response.json();
+
+                // 서버 통계로 UI 업데이트
+                if (stats.sync) {
+                    document.getElementById('syncAvgTime').textContent = stats.sync.averageResponseTimeMs || '-';
+                }
+                if (stats.async) {
+                    document.getElementById('asyncAvgTime').textContent = stats.async.averageResponseTimeMs || '-';
+                }
+                if (stats.consumer) {
+                    document.getElementById('consumerCount').textContent = stats.consumer.processedCount || '0';
+                }
+
+                // 개선율 계산
+                if (stats.sync?.averageResponseTimeMs > 0 && stats.async?.averageResponseTimeMs > 0) {
+                    const improvement = (stats.sync.averageResponseTimeMs / stats.async.averageResponseTimeMs).toFixed(1);
+                    document.getElementById('improvementRate').textContent = improvement;
+                }
+
+                // 차트 업데이트
+                responseTimeChart.data.datasets[0].data = [
+                    stats.sync?.averageResponseTimeMs || 0,
+                    stats.async?.averageResponseTimeMs || 0
+                ];
+                responseTimeChart.update();
+
+                throughputChart.data.datasets[0].data = [
+                    stats.sync?.totalRequests || 0,
+                    stats.async?.totalRequests || 0
+                ];
+                throughputChart.update();
+
+            } catch (e) {
+                console.error('Stats refresh failed:', e);
+            }
+        }
+
+        function updateUI() {
+            // 로컬 테스트 결과로 UI 업데이트
+            if (testResults.sync.times.length > 0) {
+                const syncAvg = Math.round(testResults.sync.times.reduce((a,b) => a+b, 0) / testResults.sync.times.length);
+                document.getElementById('syncAvgTime').textContent = syncAvg;
+            }
+
+            if (testResults.async.times.length > 0) {
+                const asyncAvg = Math.round(testResults.async.times.reduce((a,b) => a+b, 0) / testResults.async.times.length);
+                document.getElementById('asyncAvgTime').textContent = asyncAvg;
+            }
+
+            // 개선율 계산
+            if (testResults.sync.times.length > 0 && testResults.async.times.length > 0) {
+                const syncAvg = testResults.sync.times.reduce((a,b) => a+b, 0) / testResults.sync.times.length;
+                const asyncAvg = testResults.async.times.reduce((a,b) => a+b, 0) / testResults.async.times.length;
+                const improvement = (syncAvg / asyncAvg).toFixed(1);
+                document.getElementById('improvementRate').textContent = improvement;
+            }
+
+            // 서버 통계도 새로고침
+            refreshStats();
+        }
+
+        async function resetStats() {
+            if (!confirm('모든 통계를 초기화하시겠습니까?')) return;
+
+            try {
+                await fetch('/api/subscription/stats', { method: 'DELETE' });
+                testResults = {
+                    sync: { times: [], count: 0 },
+                    async: { times: [], count: 0 }
+                };
+
+                document.getElementById('syncAvgTime').textContent = '-';
+                document.getElementById('asyncAvgTime').textContent = '-';
+                document.getElementById('improvementRate').textContent = '-';
+                document.getElementById('consumerCount').textContent = '-';
+
+                responseTimeChart.data.datasets[0].data = [0, 0];
+                responseTimeChart.update();
+                throughputChart.data.datasets[0].data = [0, 0];
+                throughputChart.update();
+
+                alert('통계가 초기화되었습니다.');
+            } catch (e) {
+                alert('초기화 실패: ' + e.message);
+            }
+        }
+
+        function showLoading(text) {
+            document.getElementById('loadingText').textContent = text;
+            document.getElementById('loadingOverlay').classList.add('active');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.remove('active');
+        }
+    </script>
+</body>
+</html>
+

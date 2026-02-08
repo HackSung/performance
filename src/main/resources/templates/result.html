@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>성능 테스트 결과 - Effective Java</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .back-button {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 25px;
+            margin-bottom: 30px;
+            transition: transform 0.2s;
+        }
+
+        .back-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .summary {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            border-left: 5px solid #28a745;
+        }
+
+        .summary h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .test-results {
+            display: grid;
+            gap: 30px;
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .result-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+        }
+
+        .result-header h3 {
+            font-size: 1.5em;
+            margin-bottom: 5px;
+        }
+
+        .result-header .description {
+            opacity: 0.9;
+            font-size: 0.95em;
+        }
+
+        .result-body {
+            padding: 30px;
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .metric {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .metric-label {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .improvement {
+            display: inline-block;
+            background: #28a745;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+
+        .improvement.negative {
+            background: #dc3545;
+        }
+
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .comparison-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        .comparison-item.good {
+            border-left: 4px solid #28a745;
+        }
+
+        .comparison-item.bad {
+            border-left: 4px solid #dc3545;
+        }
+
+        .comparison-label {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .comparison-value {
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+
+        .comparison-item.good .comparison-value {
+            color: #28a745;
+        }
+
+        .comparison-item.bad .comparison-value {
+            color: #dc3545;
+        }
+
+        @media (max-width: 768px) {
+            .comparison {
+                grid-template-columns: 1fr;
+            }
+
+            .result-grid {
+                grid-template-columns: 1fr;
+            }
+
+            header h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🚀 성능 테스트 결과</h1>
+        <p>Effective Java 성능 최적화 검증 결과</p>
+    </header>
+
+    <div class="content">
+        <a href="/" class="back-button">← 메인으로 돌아가기</a>
+
+        <div class="summary">
+            <h2>📊 전체 요약</h2>
+            <div class="summary-stats">
+                <div class="stat-card">
+                    <div class="stat-value">7</div>
+                    <div class="stat-label">테스트 완료</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" th:text="${#numbers.formatDecimal((objectCreation.improvement + patternCaching.improvement + primitiveVsBoxed.improvement + stringConcat.improvement) / 4, 1, 2) + '%'}">0%</div>
+                    <div class="stat-label">평균 성능 향상</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="test-results">
+            <!-- 1. Object Creation Test -->
+            <div class="result-card" th:if="${objectCreation != null}">
+                <div class="result-header">
+                    <h3>📦 Item 6: 불필요한 객체 생성 방지</h3>
+                    <div class="description">String 객체 생성 방식 비교</div>
+                </div>
+                <div class="result-body">
+                    <div class="comparison">
+                        <div class="comparison-item bad">
+                            <div class="comparison-label">❌ Bad Approach (new String)</div>
+                            <div class="comparison-value" th:text="${objectCreation.badTime + ' ms'}">0 ms</div>
+                        </div>
+                        <div class="comparison-item good">
+                            <div class="comparison-label">✅ Good Approach (리터럴)</div>
+                            <div class="comparison-value" th:text="${objectCreation.goodTime + ' ms'}">0 ms</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 20px;">
+                        <span class="improvement" th:text="'성능 향상: ' + ${#numbers.formatDecimal(objectCreation.improvement, 1, 2)} + '%'">성능 향상: 0%</span>
+                        <span class="improvement" th:text="'속도: ' + ${#numbers.formatDecimal(objectCreation.speedup, 1, 2)} + '배 빠름'">속도: 0배</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Pattern Caching Test -->
+            <div class="result-card" th:if="${patternCaching != null}">
+                <div class="result-header">
+                    <h3>🎯 Item 6: 비용이 큰 객체 캐싱</h3>
+                    <div class="description">Pattern 객체 재사용 효과</div>
+                </div>
+                <div class="result-body">
+                    <div class="comparison">
+                        <div class="comparison-item bad">
+                            <div class="comparison-label">❌ Without Caching</div>
+                            <div class="comparison-value" th:text="${patternCaching.badTime + ' ms'}">0 ms</div>
+                        </div>
+                        <div class="comparison-item good">
+                            <div class="comparison-label">✅ With Caching</div>
+                            <div class="comparison-value" th:text="${patternCaching.goodTime + ' ms'}">0 ms</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 20px;">
+                        <span class="improvement" th:text="'성능 향상: ' + ${#numbers.formatDecimal(patternCaching.improvement, 1, 2)} + '%'">성능 향상: 0%</span>
+                        <span class="improvement" th:text="'속도: ' + ${#numbers.formatDecimal(patternCaching.speedup, 1, 2)} + '배 빠름'">속도: 0배</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Primitive vs Boxed Test -->
+            <div class="result-card" th:if="${primitiveVsBoxed != null}">
+                <div class="result-header">
+                    <h3>⚡ Item 61: 박싱된 기본 타입보다는 기본 타입</h3>
+                    <div class="description">primitive vs Boxed 타입 성능 비교</div>
+                </div>
+                <div class="result-body">
+                    <div class="comparison">
+                        <div class="comparison-item bad">
+                            <div class="comparison-label">❌ Boxed Type (Long)</div>
+                            <div class="comparison-value" th:text="${primitiveVsBoxed.badTime + ' ms'}">0 ms</div>
+                        </div>
+                        <div class="comparison-item good">
+                            <div class="comparison-label">✅ Primitive Type (long)</div>
+                            <div class="comparison-value" th:text="${primitiveVsBoxed.goodTime + ' ms'}">0 ms</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 20px;">
+                        <span class="improvement" th:text="'성능 향상: ' + ${#numbers.formatDecimal(primitiveVsBoxed.improvement, 1, 2)} + '%'">성능 향상: 0%</span>
+                        <span class="improvement" th:text="'속도: ' + ${#numbers.formatDecimal(primitiveVsBoxed.speedup, 1, 2)} + '배 빠름'">속도: 0배</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. String Concatenation Test -->
+            <div class="result-card" th:if="${stringConcat != null}">
+                <div class="result-header">
+                    <h3>🔗 Item 63: 문자열 연결 성능</h3>
+                    <div class="description">String + vs StringBuilder 비교</div>
+                </div>
+                <div class="result-body">
+                    <div class="comparison">
+                        <div class="comparison-item bad">
+                            <div class="comparison-label">❌ String Concatenation (+)</div>
+                            <div class="comparison-value" th:text="${stringConcat.badTime + ' ms'}">0 ms</div>
+                        </div>
+                        <div class="comparison-item good">
+                            <div class="comparison-label">✅ StringBuilder</div>
+                            <div class="comparison-value" th:text="${stringConcat.goodTime + ' ms'}">0 ms</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 20px;">
+                        <span class="improvement" th:text="'성능 향상: ' + ${#numbers.formatDecimal(stringConcat.improvement, 1, 2)} + '%'">성능 향상: 0%</span>
+                        <span class="improvement" th:text="'속도: ' + ${#numbers.formatDecimal(stringConcat.speedup, 1, 2)} + '배 빠름'">속도: 0배</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. CPU Test -->
+            <div class="result-card" th:if="${cpuTest != null}">
+                <div class="result-header">
+                    <h3>🔥 CPU 집약적 작업 성능</h3>
+                    <div class="description">CPU 바운드 작업 처리 능력</div>
+                </div>
+                <div class="result-body">
+                    <div class="result-grid">
+                        <div class="metric">
+                            <div class="metric-label">실행 시간</div>
+                            <div class="metric-value" th:text="${cpuTest['durationMs'] + ' ms'}">0 ms</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">반복 횟수</div>
+                            <div class="metric-value" th:text="${#numbers.formatInteger(cpuTest['iterations'], 0, 'COMMA')}">0</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">계산 결과</div>
+                            <div class="metric-value" th:text="${#numbers.formatInteger(cpuTest['result'], 0, 'COMMA')}">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. Memory Test -->
+            <div class="result-card" th:if="${memoryTest != null}">
+                <div class="result-header">
+                    <h3>💾 메모리 사용량 테스트</h3>
+                    <div class="description">대량 객체 생성 시 메모리 할당</div>
+                </div>
+                <div class="result-body">
+                    <div class="result-grid">
+                        <div class="metric">
+                            <div class="metric-label">실행 시간</div>
+                            <div class="metric-value" th:text="${memoryTest['durationMs'] + ' ms'}">0 ms</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">행렬 크기</div>
+                            <div class="metric-value" th:text="${memoryTest['matrixSize'] + ' x ' + memoryTest['matrixSize']}">0</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">사용 메모리</div>
+                            <div class="metric-value" th:text="${memoryTest['usedMemoryMB'] + ' MB'}">0 MB</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 7. Slow Query Test -->
+            <div class="result-card" th:if="${slowQuery != null}">
+                <div class="result-header">
+                    <h3>🐌 데이터베이스 쿼리 성능</h3>
+                    <div class="description">대량 데이터 조회 성능</div>
+                </div>
+                <div class="result-body">
+                    <div class="result-grid">
+                        <div class="metric">
+                            <div class="metric-label">조회 시간</div>
+                            <div class="metric-value" th:text="${slowQuery['durationMs'] + ' ms'}">0 ms</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">조회된 상품 수</div>
+                            <div class="metric-value" th:text="${#numbers.formatInteger(slowQuery['productCount'], 0, 'COMMA')}">0</div>
+                        </div>
+                        <div class="metric" th:if="${slowQuery['success']}">
+                            <div class="metric-label">상태</div>
+                            <div class="metric-value" style="color: #28a745;">성공</div>
+                        </div>
+                        <div class="metric" th:if="${!slowQuery['success']}">
+                            <div class="metric-label">상태</div>
+                            <div class="metric-value" style="color: #dc3545;">실패</div>
+                        </div>
+                    </div>
+                    <div th:if="${slowQuery['error']}" style="margin-top: 20px; padding: 15px; background: #f8d7da; color: #721c24; border-radius: 5px;">
+                        <strong>에러:</strong> <span th:text="${slowQuery['error']}">에러 메시지</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-top: 40px;">
+            <a href="/" class="back-button">← 다시 테스트하기</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>
+

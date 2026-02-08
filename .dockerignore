@@ -1,0 +1,13 @@
+# Docker ignore file
+.git
+.gitignore
+*.md
+*.log
+.gradle
+build/
+!build/libs/*.jar
+.idea
+*.iml
+target/
+node_modules/
+.DS_Store
