@@ -20,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SlowBatchV0Service {
 
-    private static final String BATCH_NAME = "Slow V1";
-    private static final String DESCRIPTION = "파일 전체 메모리 로드 + 단일 INSERT";
+    private static final String BATCH_NAME = "";
+    private static final String DESCRIPTION = "";
 
     private final ProductRepository productRepository;
 
@@ -29,17 +29,9 @@ public class SlowBatchV0Service {
     public BatchResultDto execute(String filePath) {
         log.info("=== {} 배치 시작 ===", BATCH_NAME);
 
-        MemoryMonitor memoryMonitor = new MemoryMonitor();
-        memoryMonitor.startMonitoring();
-
-        long startTime = System.currentTimeMillis();
-        int processedCount = 0;
-
         try {
             List<String> allLines = Files.readAllLines(Paths.get(filePath));
-            log.info("로드 완료: {} 라인 (헤더 포함)", allLines.size());
 
-            // 첫 번째 줄은 헤더이므로 스킵
             List<Product> products = new ArrayList<>();
             for (int i = 1; i < allLines.size(); i++) {
                 Product product = parseProduct(allLines.get(i));
@@ -47,46 +39,19 @@ public class SlowBatchV0Service {
                     products.add(product);
                 }
             }
-            log.info("파싱 완료: {} 건의 Product 객체 생성", products.size());
 
             for (Product product : products) {
                 productRepository.save(product);
-                processedCount++;
-
-                // 진행 로그 (10% 단위)
-                if (processedCount % (products.size() / 10) == 0) {
-                    memoryMonitor.updatePeakMemory();
-                    log.info("진행: {} / {} ({}%)", processedCount, products.size(),
-                            (processedCount * 100 / products.size()));
-                }
             }
 
-            long endTime = System.currentTimeMillis();
-            memoryMonitor.stopMonitoring();
-
-            long executionTime = endTime - startTime;
             log.info("=== {} 배치 완료 ===", BATCH_NAME);
-            log.info("처리 건수: {}, 실행 시간: {} ms, TPS: {}",
-                    processedCount, executionTime,
-                    processedCount * 1000.0 / executionTime);
-            log.info(memoryMonitor.getSummary());
 
-            return BatchResultDto.success(
-                    BATCH_NAME,
-                    DESCRIPTION,
-                    processedCount,
-                    executionTime,
-                    memoryMonitor.getStartMemoryMb(),
-                    memoryMonitor.getCurrentMemoryMb(),
-                    memoryMonitor.getPeakMemoryMb()
-            );
+            return BatchResultDto.success(BATCH_NAME, DESCRIPTION, 0, 0, 0, 0, 0);
 
         } catch (IOException e) {
-            memoryMonitor.stopMonitoring();
             log.error("파일 읽기 실패: {}", e.getMessage());
             return BatchResultDto.failed(BATCH_NAME, DESCRIPTION, "파일 읽기 실패: " + e.getMessage());
         } catch (Exception e) {
-            memoryMonitor.stopMonitoring();
             log.error("배치 실행 실패: {}", e.getMessage(), e);
             return BatchResultDto.failed(BATCH_NAME, DESCRIPTION, "배치 실행 실패: " + e.getMessage());
         }
