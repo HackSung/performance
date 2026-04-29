@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>빠른 시작 가이드 - Performance Demo System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        /* 탭 네비게이션 */
+        .tab-navigation {
+            display: flex;
+            background: #2c3e50;
+            padding: 0;
+        }
+
+        .tab-navigation a {
+            flex: 1;
+            text-align: center;
+            padding: 18px 20px;
+            color: white;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1em;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tab-navigation a:hover { background: rgba(255,255,255,0.1); }
+        .tab-navigation a.active { border-bottom-color: #667eea; background: rgba(255,255,255,0.15); }
+
+        .tab-navigation a.tab-batch { background: linear-gradient(135deg, rgba(30,60,114,0.3) 0%, rgba(42,82,152,0.3) 100%); }
+        .tab-navigation a.tab-batch:hover { background: linear-gradient(135deg, rgba(30,60,114,0.5) 0%, rgba(42,82,152,0.5) 100%); }
+        .tab-navigation a.tab-async { background: linear-gradient(135deg, rgba(17,153,142,0.3) 0%, rgba(56,239,125,0.3) 100%); }
+        .tab-navigation a.tab-async:hover { background: linear-gradient(135deg, rgba(17,153,142,0.5) 0%, rgba(56,239,125,0.5) 100%); }
+        .tab-navigation a.tab-cache { background: linear-gradient(135deg, rgba(231,76,60,0.3) 0%, rgba(192,57,43,0.3) 100%); }
+        .tab-navigation a.tab-cache:hover { background: linear-gradient(135deg, rgba(231,76,60,0.5) 0%, rgba(192,57,43,0.5) 100%); }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        header h1 { font-size: 2.5em; margin-bottom: 10px; }
+        header p { font-size: 1.2em; opacity: 0.9; }
+
+        .content { padding: 40px; }
+
+        /* 진행 단계 */
+        .steps-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .step-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 20px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .step-number {
+            width: 44px;
+            height: 44px;
+            background: rgba(255,255,255,0.25);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3em;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .step-header h2 { font-size: 1.3em; }
+        .step-header p { font-size: 0.9em; opacity: 0.85; margin-top: 4px; }
+
+        .step-body { padding: 24px; }
+
+        /* 코드 블록 */
+        .code-block {
+            background: #1e1e2e;
+            color: #cdd6f4;
+            border-radius: 8px;
+            padding: 18px 20px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.9em;
+            line-height: 1.7;
+            overflow-x: auto;
+            position: relative;
+            margin-top: 12px;
+        }
+
+        .code-block .comment { color: #6c7086; }
+        .code-block .cmd { color: #89b4fa; }
+
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #cdd6f4;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8em;
+            transition: all 0.2s;
+        }
+
+        .copy-btn:hover { background: rgba(255,255,255,0.2); }
+
+        /* URL 버튼 그리드 */
+        .url-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .url-card {
+            background: white;
+            border-radius: 10px;
+            padding: 16px 20px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .url-card .url-label {
+            font-size: 0.85em;
+            color: #666;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .url-card a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95em;
+            word-break: break-all;
+        }
+
+        .url-card a:hover { text-decoration: underline; }
+
+        .url-card .url-note {
+            font-size: 0.82em;
+            color: #999;
+        }
+
+        .url-card.batch  { border-left-color: #2a52b8; }
+        .url-card.async  { border-left-color: #11998e; }
+        .url-card.cache  { border-left-color: #e74c3c; }
+        .url-card.rabbit { border-left-color: #f39c12; }
+        .url-card.ngrinder { border-left-color: #8e44ad; }
+        .url-card.pinpoint { border-left-color: #2ecc71; }
+
+        /* case study 카드 */
+        .case-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 16px;
+        }
+
+        .case-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .case-card .case-title {
+            font-size: 1.05em;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .case-card .case-desc {
+            font-size: 0.9em;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .case-card .result-badge {
+            display: inline-block;
+            margin-top: 10px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.82em;
+            font-weight: 600;
+        }
+
+        /* 포트 테이블 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+            font-size: 0.93em;
+        }
+
+        th {
+            background: #2c3e50;
+            color: white;
+            padding: 12px 16px;
+            text-align: left;
+        }
+
+        td {
+            padding: 11px 16px;
+            border-bottom: 1px solid #eee;
+        }
+
+        tr:hover td { background: #f8f9fa; }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.78em;
+            font-weight: 600;
+        }
+
+        .badge-green  { background: #e8f8f0; color: #27ae60; }
+        .badge-blue   { background: #ebf5fb; color: #2980b9; }
+        .badge-orange { background: #fef5e7; color: #e67e22; }
+        .badge-gray   { background: #f2f3f4; color: #7f8c8d; }
+
+        /* 알림 박스 */
+        .alert {
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-top: 16px;
+            font-size: 0.93em;
+            line-height: 1.6;
+        }
+
+        .alert-info    { background: #ebf5fb; border-left: 4px solid #3498db; color: #1a5276; }
+        .alert-warning { background: #fef9e7; border-left: 4px solid #f39c12; color: #7d6608; }
+        .alert-success { background: #eafaf1; border-left: 4px solid #27ae60; color: #1e8449; }
+
+        /* 섹션 제목 */
+        .section-subtitle {
+            font-size: 1em;
+            color: #555;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        footer {
+            background: #2c3e50;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+
+        footer p { opacity: 0.85; }
+        footer p + p { margin-top: 6px; opacity: 0.6; font-size: 0.9em; }
+
+        @media (max-width: 768px) {
+            header h1 { font-size: 1.7em; }
+            .content { padding: 20px; }
+            .tab-navigation { flex-wrap: wrap; }
+            .tab-navigation a { flex: 1 1 50%; padding: 12px 8px; font-size: 0.82em; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- 탭 네비게이션 -->
+    <nav class="tab-navigation">
+        <a href="/" class="tab-home">
+            <span>☕</span><span>자바 성능 비교</span>
+        </a>
+        <a href="/batch-dashboard" class="tab-batch">
+            <span>📊</span><span>배치 성능 비교</span>
+        </a>
+        <a href="/async-dashboard" class="tab-async">
+            <span>⚡</span><span>비동기 성능 비교</span>
+        </a>
+        <a href="/cache-dashboard" class="tab-cache">
+            <span>🚀</span><span>Redis 캐시 비교</span>
+        </a>
+    </nav>
+
+    <header>
+        <h1>🚀 빠른 시작 가이드</h1>
+        <p>Performance Demo System — 5분 안에 시작하기</p>
+    </header>
+
+    <div class="content">
+
+        <!-- Case Study 요약 -->
+        <div style="margin-bottom: 40px;">
+            <p class="section-subtitle" style="font-size:1.2em; font-weight:700; color:#333;">🎓 3가지 실전 Case Study</p>
+            <div class="case-grid">
+                <div class="case-card">
+                    <div class="case-title">📊 Case Study 1 · 배치 성능 개선</div>
+                    <div class="case-desc">
+                        마케팅 행사로 CSV 데이터가 1만 → 10만 건으로 증가 → OutOfMemoryError<br><br>
+                        <strong>Before</strong>: 파일 전체 메모리 로드 + 단일 INSERT<br>
+                        <strong>After</strong>: Streaming + JDBC Batch INSERT (1,000건 단위)
+                    </div>
+                    <span class="result-badge">2,389초 → 5초 (478배 ↑)</span>
+                </div>
+                <div class="case-card">
+                    <div class="case-title">⚡ Case Study 2 · 비동기 처리 성능 개선</div>
+                    <div class="case-desc">
+                        외부기관 해지 통보 API — 트래픽 몰릴 때 응답 지연 → 타임아웃<br><br>
+                        <strong>Before</strong>: 동기 처리 (DB 저장 완료 후 응답)<br>
+                        <strong>After</strong>: RabbitMQ 비동기 처리 (즉시 응답)
+                    </div>
+                    <span class="result-badge">응답시간 99% 단축</span>
+                </div>
+                <div class="case-card">
+                    <div class="case-title">🚀 Case Study 3 · Redis Write-Back 패턴</div>
+                    <div class="case-desc">
+                        인기 상품 조회 시 Row Lock 경합 → SELECT도 대기 → 응답시간 급증<br><br>
+                        <strong>Before</strong>: 매 조회마다 UPDATE + SELECT (Row Lock)<br>
+                        <strong>After</strong>: Redis INCR + 스케줄러 배치 반영
+                    </div>
+                    <span class="result-badge">10ms 이하, DB 부하 98% 감소</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="steps-wrapper">
+
+            <!-- STEP 1 -->
+            <div class="step-card">
+                <div class="step-header">
+                    <div class="step-number">1</div>
+                    <div>
+                        <h2>Pinpoint 설치 (최초 1회)</h2>
+                        <p>이미 설치되어 있다면 이 단계를 건너뛰세요</p>
+                    </div>
+                </div>
+                <div class="step-body">
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># Pinpoint 공식 저장소 클론 + 2.5.4 버전 설정 (M4 Mac 호환)</span><br>
+                        <span class="cmd">./install-pinpoint.sh</span>
+                    </div>
+                    <div class="alert alert-info" style="margin-top:16px;">
+                        ℹ️ MySQL, Batch, Flink 서비스는 제외하고 설치합니다. 소요 시간: 약 1분
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 2 -->
+            <div class="step-card">
+                <div class="step-header">
+                    <div class="step-number">2</div>
+                    <div>
+                        <h2>전체 시스템 시작</h2>
+                        <p>Pinpoint + MySQL + Redis + RabbitMQ + Spring Boot App</p>
+                    </div>
+                </div>
+                <div class="step-body">
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># 기본 시스템 한 번에 시작 (권장)</span><br>
+                        <span class="cmd">./start.sh</span>
+                    </div>
+                    <div class="alert alert-warning" style="margin-top: 16px;">
+                        ⚠️ Pinpoint HBase 초기화로 <strong>약 5분</strong> 소요됩니다. M4 Mac에서 8GB 이상 메모리 권장.
+                    </div>
+
+                    <p class="section-subtitle" style="margin-top: 20px;">💡 빠른 시작이 필요하다면 (Pinpoint 제외)</p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># Pinpoint 없이 인프라 + 앱만 시작 (~2분)</span><br>
+                        <span class="cmd">docker-compose up -d</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 2-1 (선택) -->
+            <div class="step-card">
+                <div class="step-header" style="background: linear-gradient(135deg, #8e44ad 0%, #6c3483 100%);">
+                    <div class="step-number">2-1</div>
+                    <div>
+                        <h2>nGrinder 시작 (선택 사항)</h2>
+                        <p>부하 테스트가 필요한 경우에만 실행</p>
+                    </div>
+                </div>
+                <div class="step-body">
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># nGrinder Controller + Agent 시작</span><br>
+                        <span class="cmd">./start-ngrinder.sh</span>
+                    </div>
+                    <div class="alert alert-info" style="margin-top:16px;">
+                        ℹ️ M4 Mac에서 AMD64 에뮬레이션으로 시작까지 약 3~4분 소요됩니다.
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 3 -->
+            <div class="step-card">
+                <div class="step-header" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+                    <div class="step-number">3</div>
+                    <div>
+                        <h2>접속 확인</h2>
+                        <p>아래 URL로 각 서비스에 접속하세요</p>
+                    </div>
+                </div>
+                <div class="step-body">
+                    <div class="url-grid">
+                        <div class="url-card">
+                            <span class="url-label">🏠 메인 홈</span>
+                            <a href="http://localhost:8081" target="_blank">http://localhost:8081</a>
+                            <span class="url-note">Effective Java 성능 테스트</span>
+                        </div>
+                        <div class="url-card batch">
+                            <span class="url-label">📊 배치 성능 비교</span>
+                            <a href="http://localhost:8081/batch-dashboard" target="_blank">localhost:8081/batch-dashboard</a>
+                            <span class="url-note">CSV 배치 INSERT 성능 비교</span>
+                        </div>
+                        <div class="url-card async">
+                            <span class="url-label">⚡ 비동기 성능 비교</span>
+                            <a href="http://localhost:8081/async-dashboard" target="_blank">localhost:8081/async-dashboard</a>
+                            <span class="url-note">동기 vs RabbitMQ 비동기</span>
+                        </div>
+                        <div class="url-card cache">
+                            <span class="url-label">🚀 Redis 캐시 비교</span>
+                            <a href="http://localhost:8081/cache-dashboard" target="_blank">localhost:8081/cache-dashboard</a>
+                            <span class="url-note">DB Row Lock vs Redis Write-Back</span>
+                        </div>
+                        <div class="url-card rabbit">
+                            <span class="url-label">🐇 RabbitMQ Management</span>
+                            <a href="http://localhost:15672" target="_blank">http://localhost:15672</a>
+                            <span class="url-note">perfuser / perfpass</span>
+                        </div>
+                        <div class="url-card pinpoint">
+                            <span class="url-label">🔍 Pinpoint APM</span>
+                            <a href="http://localhost:8079" target="_blank">http://localhost:8079</a>
+                            <span class="url-note">시작 후 3~5분 뒤 사용 가능</span>
+                        </div>
+                        <div class="url-card ngrinder">
+                            <span class="url-label">📈 nGrinder</span>
+                            <a href="http://localhost:8080" target="_blank">http://localhost:8080</a>
+                            <span class="url-note">admin / admin (선택 실행 시)</span>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning" style="margin-top:20px;">
+                        ⚠️ <strong>포트 충돌 주의</strong> — Performance App: <strong>8081</strong> · nGrinder: <strong>8080</strong> · Pinpoint: <strong>8079</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 4 -->
+            <div class="step-card">
+                <div class="step-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                    <div class="step-number">4</div>
+                    <div>
+                        <h2>헬스 체크</h2>
+                        <p>Spring Boot 앱이 정상 동작하는지 확인</p>
+                    </div>
+                </div>
+                <div class="step-body">
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># Spring Boot 앱 헬스 체크</span><br>
+                        <span class="cmd">curl http://localhost:8081/api/health</span><br><br>
+                        <span class="comment"># 배치 샘플 데이터 생성 (10,000건)</span><br>
+                        <span class="cmd">curl -X POST "http://localhost:8081/api/batch/sample-data?count=10000"</span><br><br>
+                        <span class="comment"># 테스트 상품 생성 (Redis 캐시 테스트용)</span><br>
+                        <span class="cmd">curl -X POST "http://localhost:8081/api/product/view/create-test-product"</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 포트 요약 -->
+            <div class="step-card">
+                <div class="step-header" style="background: linear-gradient(135deg, #2c3e50 0%, #4a5568 100%);">
+                    <div class="step-number">📋</div>
+                    <div>
+                        <h2>시스템 구성 요약</h2>
+                        <p>서비스별 포트 및 시작 방법 한눈에 보기</p>
+                    </div>
+                </div>
+                <div class="step-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>서비스</th>
+                                <th>포트</th>
+                                <th>start.sh</th>
+                                <th>docker-compose</th>
+                                <th>비고</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Spring Boot App</td>
+                                <td>8081</td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td>메인 앱</td>
+                            </tr>
+                            <tr>
+                                <td>MySQL 8.0</td>
+                                <td>3306</td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td>Redis 7</td>
+                                <td>6379</td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td>RabbitMQ 3</td>
+                                <td>5672 / 15672</td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td>Management UI: 15672</td>
+                            </tr>
+                            <tr>
+                                <td>Pinpoint Web</td>
+                                <td>8079</td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td><span class="badge badge-gray">❌</span></td>
+                                <td>별도 설치 필요</td>
+                            </tr>
+                            <tr>
+                                <td>nGrinder Controller</td>
+                                <td>8080</td>
+                                <td><span class="badge badge-gray">❌</span></td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td>start-ngrinder.sh 사용</td>
+                            </tr>
+                            <tr>
+                                <td>HBase Master</td>
+                                <td>16010</td>
+                                <td><span class="badge badge-green">✅</span></td>
+                                <td><span class="badge badge-gray">❌</span></td>
+                                <td>Pinpoint 저장소</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 종료 -->
+            <div class="step-card">
+                <div class="step-header" style="background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);">
+                    <div class="step-number">🛑</div>
+                    <div>
+                        <h2>시스템 종료</h2>
+                        <p>서비스별 종료 명령어</p>
+                    </div>
+                </div>
+                <div class="step-body">
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># 기본 시스템 종료 (start.sh로 시작한 서비스)</span><br>
+                        <span class="cmd">./stop.sh</span><br><br>
+                        <span class="comment"># nGrinder 종료 (별도)</span><br>
+                        <span class="cmd">./stop-ngrinder.sh</span><br><br>
+                        <span class="comment"># Pinpoint 종료 (별도)</span><br>
+                        <span class="cmd">./stop-pinpoint.sh</span><br><br>
+                        <span class="comment"># 데이터까지 완전 삭제</span><br>
+                        <span class="cmd">docker-compose down -v</span>
+                    </div>
+                    <div class="alert alert-success" style="margin-top:16px;">
+                        ✅ stop-ngrinder.sh, stop-pinpoint.sh 실행 시 옵션을 선택할 수 있습니다:<br>
+                        1) 컨테이너만 중지 (데이터 보존) &nbsp;|&nbsp; 2) 컨테이너 삭제 (데이터 보존) &nbsp;|&nbsp; 3) 완전 삭제
+                    </div>
+                </div>
+            </div>
+
+            <!-- REST API 빠른 참조 -->
+            <div class="step-card">
+                <div class="step-header" style="background: linear-gradient(135deg, #2a52b8 0%, #1a3a8f 100%);">
+                    <div class="step-number">🔗</div>
+                    <div>
+                        <h2>REST API 빠른 참조</h2>
+                        <p>curl 명령어로 바로 테스트</p>
+                    </div>
+                </div>
+                <div class="step-body">
+
+                    <p class="section-subtitle">📊 Case Study 1 · 배치 성능 비교</p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># 샘플 CSV 생성</span><br>
+                        <span class="cmd">curl -X POST "http://localhost:8081/api/batch/sample-data?count=10000"</span><br><br>
+                        <span class="comment"># 4가지 방식 성능 비교 실행</span><br>
+                        <span class="cmd">curl -X POST "http://localhost:8081/api/batch/compare" | jq</span>
+                    </div>
+
+                    <p class="section-subtitle" style="margin-top:20px;">⚡ Case Study 2 · 비동기 처리</p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># 동기 처리 (느림)</span><br>
+                        <span class="cmd">curl -X POST "http://localhost:8081/api/cancellation/sync" \</span><br>
+                        &nbsp;&nbsp;<span class="cmd">-H "Content-Type: application/json" \</span><br>
+                        &nbsp;&nbsp;<span class="cmd">-d '{"memberId":"M001","reason":"테스트"}'</span><br><br>
+                        <span class="comment"># 비동기 처리 (빠름)</span><br>
+                        <span class="cmd">curl -X POST "http://localhost:8081/api/cancellation/async" \</span><br>
+                        &nbsp;&nbsp;<span class="cmd">-H "Content-Type: application/json" \</span><br>
+                        &nbsp;&nbsp;<span class="cmd">-d '{"memberId":"M002","reason":"테스트"}'</span>
+                    </div>
+
+                    <p class="section-subtitle" style="margin-top:20px;">🚀 Case Study 3 · Redis Write-Back</p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">복사</button>
+                        <span class="comment"># 테스트 상품 생성</span><br>
+                        <span class="cmd">curl -X POST "http://localhost:8081/api/product/view/create-test-product"</span><br><br>
+                        <span class="comment"># DB 직접 방식 (Row Lock 발생)</span><br>
+                        <span class="cmd">curl "http://localhost:8081/api/product/view/db/1"</span><br><br>
+                        <span class="comment"># Redis Write-Back 방식 (Lock 없음)</span><br>
+                        <span class="cmd">curl "http://localhost:8081/api/product/view/redis/1"</span><br><br>
+                        <span class="comment"># 강제 동기화 (Redis → DB)</span><br>
+                        <span class="cmd">curl -X POST "http://localhost:8081/api/product/view/sync"</span>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /.steps-wrapper -->
+    </div><!-- /.content -->
+
+    <footer>
+        <p>📖 Java 성능 최적화 교육 — Performance Demo System</p>
+        <p>Spring Boot 3.4.2 · Java 21 · MySQL · Redis · RabbitMQ · Pinpoint · nGrinder</p>
+    </footer>
+</div>
+
+<script>
+    function copyCode(btn) {
+        const block = btn.closest('.code-block');
+        const text = block.innerText.replace('복사\n', '').replace('복사', '').trim();
+        navigator.clipboard.writeText(text).then(() => {
+            btn.textContent = '✓ 완료';
+            setTimeout(() => btn.textContent = '복사', 1500);
+        });
+    }
+</script>
+</body>
+</html>
+
